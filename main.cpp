@@ -1,6 +1,6 @@
 #include "Lattice.h"
 #include "iostream"
-
+//yippee
 using namespace std;
 
 int main() {
