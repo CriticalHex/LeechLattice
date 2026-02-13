@@ -289,15 +289,21 @@ private:
 
   const double _normalizer = sqrt(11);
 
-  double _projectedVectors[2][24];
-  sf::Vector2f _projectedPoints[100];
+  double _projectedVectors[3][24];
+  sf::Vector3f _projectedPoints[100];
   int _width, _height;
   sf::Vector2f _position;
   sf::Color _color = sf::Color(220, 208, 255, 100);
   int _frequencyBand;
 
+  // 3D Rotation state
+  float _rotationX = 0;
+  float _rotationY = 0;
+  float _zoom = 60000.0f; 
+
   void computeProjectedPoints();
   void computeProjectedVectors(double time);
+  sf::Vector2f project3Dto2D(sf::Vector3f point);
   void drawLines(sf::RenderWindow &window);
   void drawPoints(sf::RenderWindow &window);
 
@@ -310,6 +316,7 @@ private:
 public:
   Lattice(int x, int y, int width, int height, int frequencyBand = 0);
   void update(double time);
+  void rotate(float dx, float dy);
   void draw(sf::RenderWindow &window);
   ~Lattice();
 };

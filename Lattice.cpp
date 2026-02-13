@@ -37,21 +37,45 @@ Lattice::Lattice(int x, int y, int width, int height, int frequencyBand) {
 
 Lattice::~Lattice() {}
 
+void Lattice::rotate(float dx, float dy) {
+  _rotationY += dx * 0.01f;
+  _rotationX += dy * 0.01f;
+}
+
+sf::Vector2f Lattice::project3Dto2D(sf::Vector3f point) {
+  // Rotate around Y axis
+  float x1 = point.x * cos(_rotationY) - point.z * sin(_rotationY);
+  float z1 = point.x * sin(_rotationY) + point.z * cos(_rotationY);
+
+  // Rotate around X axis
+  float y2 = point.y * cos(_rotationX) - z1 * sin(_rotationX);
+  float z2 = point.y * sin(_rotationX) + z1 * cos(_rotationX);
+
+  // Perspective projection
+  float scale = _zoom / (_zoom + z2); 
+  return sf::Vector2f(_position.x + x1 * scale, _position.y + y2 * scale);
+}
+
 void Lattice::computeProjectedVectors(double time) {
   for (int i = 0; i < 24; i++) {
     if (_elevenCycle[i][0] == 0) {
       _projectedVectors[0][i] = 0;
       _projectedVectors[1][i] = 0;
+      _projectedVectors[2][i] = 0;
     } else if (_elevenCycle[i][0] == 1) {
       _projectedVectors[0][i] =
           cos(2 * M_PI * (_elevenCycle[i][1] / 11 + time)) / _normalizer;
       _projectedVectors[1][i] =
           -sin(2 * M_PI * (_elevenCycle[i][1] / 11 + time)) / _normalizer;
+      _projectedVectors[2][i] =
+          cos(4 * M_PI * (_elevenCycle[i][1] / 11 + time)) / _normalizer; // Double frequency for Z
     } else if (_elevenCycle[i][0] == 2) {
       _projectedVectors[0][i] =
           cos(2 * M_PI * (_elevenCycle[i][1] / 11 - time)) / _normalizer;
       _projectedVectors[1][i] =
           -sin(2 * M_PI * (_elevenCycle[i][1] / 11 - time)) / _normalizer;
+      _projectedVectors[2][i] =
+          cos(4 * M_PI * (_elevenCycle[i][1] / 11 - time)) / _normalizer; // Double frequency for Z
     }
   }
 }
@@ -60,12 +84,17 @@ void Lattice::computeProjectedPoints() {
   for (int i = 0; i < 100; i++) {
     double u = 0;
     double v = 0;
+    double w = 0;
     for (int j = 0; j < 24; j++) {
       u += _points[i][j] * _projectedVectors[0][j];
       v += _points[i][j] * _projectedVectors[1][j];
+      w += _points[i][j] * _projectedVectors[2][j];
     }
-    _projectedPoints[i].x = _position.x + (_height / 5.f) * v;
-    _projectedPoints[i].y = _position.y + (_height / 5.f) * u;
+    // Scale appropriately for 3D view
+    float scale = _height / 4.f;
+    _projectedPoints[i].x = scale * v;
+    _projectedPoints[i].y = scale * u;
+    _projectedPoints[i].z = scale * w;
   }
 }
 
@@ -81,8 +110,8 @@ void Lattice::drawLines(sf::RenderWindow &window) {
     i = _edges[n][0];
     j = _edges[n][1];
     sf::VertexArray vx(sf::PrimitiveType::Lines, 2);
-    vx[0] = sf::Vertex(_projectedPoints[i], _color);
-    vx[1] = sf::Vertex(_projectedPoints[j], _color);
+    vx[0] = sf::Vertex(project3Dto2D(_projectedPoints[i]), _color);
+    vx[1] = sf::Vertex(project3Dto2D(_projectedPoints[j]), _color);
     window.draw(vx);
   }
 }
@@ -92,7 +121,7 @@ void Lattice::drawPoints(sf::RenderWindow &window) {
   for (n = 0; n < 100; n++) {
     sf::CircleShape circle(2);
     circle.setOrigin(circle.getRadius(), circle.getRadius());
-    circle.setPosition(_projectedPoints[n]);
+    circle.setPosition(project3Dto2D(_projectedPoints[n]));
     window.draw(circle);
   }
 }
